@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// charge-control-helper: the small root service behind the Chargadillo menu bar app.
+// chargadillo-helper: the small root service behind the Chargadillo menu bar app.
 // It reads settings, decides a target (policy.c), and hands it to macOS's own charge limit
 // through batt's PowerUI bridge (third_party/batt). macOS does the actual charging control,
 // so the last target stays in force while the Mac sleeps or if this service stops.
@@ -20,13 +20,13 @@
 #include "sensors.h"
 #include "../third_party/batt/powerui.h"
 
-#define DIR_PATH    @"/Library/Application Support/ChargeControl"
-#define CONFIG_PATH "/Library/Application Support/ChargeControl/config.json"
+#define DIR_PATH    @"/Library/Application Support/Chargadillo"
+#define CONFIG_PATH "/Library/Application Support/Chargadillo/config.json"
 #define STATE_PATH  DIR_PATH @"/state.json"
 #define STATUS_PATH DIR_PATH @"/status.json"
 #define HISTORY_PATH DIR_PATH @"/history.csv"
-#define LOG_PATH    @"/Library/Logs/ChargeControl.log"
-#define CHANGED     "local.chargecontrol.config"
+#define LOG_PATH    @"/Library/Logs/Chargadillo.log"
+#define CHANGED     "local.chargadillo.config"
 
 static Config gConfig;
 static State gState;
@@ -263,7 +263,7 @@ static void step(NSString *why) {
         int full_override = 0; char *err = NULL;
         if (batt_powerui_full_charge_override(&full_override, &err)) free(err);
         NSMutableDictionary *s = [@{
-            @"version": @8, @"time": @(r.now), @"percent": @(r.percent), @"adapter": @(r.adapter), @"charging": @(r.charging),
+            @"version": @9, @"time": @(r.now), @"percent": @(r.percent), @"adapter": @(r.adapter), @"charging": @(r.charging),
             @"phase": @(phase_name(d.phase)), @"target": @(gConfig.mode == MODE_APPLE ? 80 : d.target), @"registered": @(registered_limit()),
             @"fullActive": @(d.full_active), @"scheduled": @(d.scheduled), @"macosFullCharge": @(full_override != 0),
         } mutableCopy];

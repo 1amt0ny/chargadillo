@@ -20,7 +20,7 @@ struct Status: Codable, Equatable {
     static func load(_ path: String) -> Status? {
         FileManager.default.contents(atPath: path).flatMap { try? JSONDecoder().decode(Status.self, from: $0) }
     }
-    static let newest = 8   // the helper version this app comes with
+    static let newest = 9   // the helper version this app comes with
     var version = 0, time = 0, percent = 0
     var adapter = false, charging = false
     var phase = "", target = 80, registered = 0
@@ -105,7 +105,7 @@ struct Energy: Equatable {
 struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature: Double }
 
 @MainActor final class Model: ObservableObject {
-    static let folder = "/Library/Application Support/ChargeControl"
+    static let folder = "/Library/Application Support/Chargadillo"
     @Published var settings = Settings()
     @Published var status: Status?
     @Published var battery = Battery()
@@ -159,7 +159,7 @@ struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature
         }
     }
 
-    var installed: Bool { demo || FileManager.default.fileExists(atPath: "/Library/PrivilegedHelperTools/local.chargecontrol.helper") }
+    var installed: Bool { demo || FileManager.default.fileExists(atPath: "/Library/PrivilegedHelperTools/local.chargadillo.helper") }
     // The helper writes at least every 25 seconds while the Mac is awake.
     var stale: Bool { !demo && installed && (status.map { Date().timeIntervalSince1970 - Double($0.time) > 90 } ?? true) }
 
@@ -236,7 +236,7 @@ struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature
             let h = try FileHandle(forWritingTo: URL(fileURLWithPath: Self.folder + "/config.json"))
             try h.truncate(atOffset: 0); try h.write(contentsOf: d); try h.close()
             message = nil
-            notify_post("local.chargecontrol.config")
+            notify_post("local.chargadillo.config")
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.refresh() }
         } catch { message = "Could not save the setting: \(error.localizedDescription)" }
     }

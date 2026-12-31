@@ -5,14 +5,14 @@ set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "needs an administrator password"; exit 1; }
 RES="$1"; OWNER="$2"
 [[ "$OWNER" =~ ^[0-9]+$ ]] || { echo "bad user id"; exit 1; }
-LABEL=local.chargecontrol.helper
+LABEL=local.chargadillo.helper
 BIN=/Library/PrivilegedHelperTools/$LABEL
 PLIST=/Library/LaunchDaemons/$LABEL.plist
-DIR="/Library/Application Support/ChargeControl"
+DIR="/Library/Application Support/Chargadillo"
 /bin/launchctl bootout system/$LABEL 2>/dev/null || true
 /usr/bin/install -d -o root -g wheel -m 1755 /Library/PrivilegedHelperTools
 /usr/bin/install -d -o root -g wheel -m 755 "$DIR"
-/usr/bin/install -o root -g wheel -m 755 "$RES/charge-control-helper" "$BIN"
+/usr/bin/install -o root -g wheel -m 755 "$RES/chargadillo-helper" "$BIN"
 /usr/bin/install -o root -g wheel -m 644 "$RES/$LABEL.plist" "$PLIST"
 # Only the settings file is the user's; the folder around it stays root's.
 if [ ! -f "$DIR/config.json" ]; then

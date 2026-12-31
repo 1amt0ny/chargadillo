@@ -11,9 +11,9 @@ clang -c -Wall -O2 $MIN -fno-objc-arc third_party/batt/powerui.m -o "$OBJ/poweru
 clang -c -Wall -Wextra -O2 $MIN -fobjc-arc helper/main.m -o "$OBJ/main.o"
 clang -c -Wall -Wextra -O2 $MIN -fobjc-arc helper/sensors.m -o "$OBJ/sensors.o"
 clang -c -Wall -Wextra -O2 $MIN helper/policy.c -o "$OBJ/policy.o"
-clang $MIN "$OBJ"/{powerui,main,sensors,policy}.o -framework Foundation -framework IOKit -o "$APP/Contents/Resources/charge-control-helper"
+clang $MIN "$OBJ"/{powerui,main,sensors,policy}.o -framework Foundation -framework IOKit -o "$APP/Contents/Resources/chargadillo-helper"
 swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macosx27.0 app/*.swift -o "$APP/Contents/MacOS/Chargadillo"
-cp scripts/*.sh scripts/local.chargecontrol.helper.plist LICENSE NOTICE.md "$APP/Contents/Resources/"
+cp scripts/*.sh scripts/local.chargadillo.helper.plist LICENSE NOTICE.md "$APP/Contents/Resources/"
 SET="$OBJ/AppIcon.iconset"; mkdir -p "$SET"
 for n in 16 32 128 256 512; do
   sips -z $n $n icon/icon.png --out "$SET/icon_${n}x${n}.png" >/dev/null
@@ -30,13 +30,13 @@ cat > "$APP/Contents/Info.plist" <<'P'
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleVersion</key><string>3</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSMinimumSystemVersion</key><string>27.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 P
-codesign --force -s - "$APP/Contents/Resources/charge-control-helper"
+codesign --force -s - "$APP/Contents/Resources/chargadillo-helper"
 # Without this rule every build counts as a different app, and macOS then refuses to change "Open at login" after an update.
 codesign --force -s - -r='designated => identifier "local.chargadillo"' "$APP"
 rm -rf "$OBJ"

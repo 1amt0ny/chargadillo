@@ -11,8 +11,8 @@ Usage: sleep-test.py [hours to wait for the unplug, default 2]   |   sleep-test.
 """
 import json, re, signal, subprocess, sys, time
 
-DIR = "/Library/Application Support/ChargeControl/"
-CONFIG, STATUS, LOG = DIR + "config.json", DIR + "status.json", "/Library/Logs/ChargeControl.log"
+DIR = "/Library/Application Support/Chargadillo/"
+CONFIG, STATUS, LOG = DIR + "config.json", DIR + "status.json", "/Library/Logs/Chargadillo.log"
 MARGIN, MAX_HOURS = 5, 4
 KEYS = ("limit", "range")
 
@@ -45,7 +45,7 @@ def save(change):
     with open(CONFIG, "r+") as f:   # in place: the folder belongs to root
         f.truncate(0)
         f.write(json.dumps(c))
-    subprocess.run(["/usr/bin/notifyutil", "-p", "local.chargecontrol.config"], check=True)
+    subprocess.run(["/usr/bin/notifyutil", "-p", "local.chargadillo.config"], check=True)
 
 
 def report(start, target, peak):
