@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import Charts
-import ServiceManagement
 import SwiftUI
 
 @MainActor final class PanelState: ObservableObject {
     @Published var limit = 80.0
     @Published var dragging = false
     @Published var confirmRemove = false
-    @Published var atLogin = SMAppService.mainApp.status == .enabled
 }
 
 struct Panel: View {
@@ -187,10 +185,8 @@ struct Panel: View {
     private var footer: some View {
         HStack {
             Menu("Options") {
-                Toggle("Open at login", isOn: Binding(get: { ui.atLogin }, set: { on in
-                    try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-                    ui.atLogin = SMAppService.mainApp.status == .enabled
-                }))
+                // The words say it too, because a missing check mark is easy to overlook.
+                Toggle("Open at login: \(model.login == .enabled ? "On" : "Off")", isOn: Binding(get: { model.login == .enabled }, set: { model.openAtLogin($0) }))
                 Picker("Menu bar icon", selection: $model.look) { ForEach(Model.Look.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                 Picker("Temperature unit", selection: $model.degrees) {
                     Text("Same as this Mac (\(Model.macUsesFahrenheit ? "°F" : "°C"))").tag(Model.Degrees.mac)
@@ -206,7 +202,7 @@ struct Panel: View {
                     }.disabled(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
                 }
                 if model.installed {
-                    Toggle("Use Apple's 80% limit instead", isOn: Binding(get: { appleMode }, set: { on in
+                    Toggle("Use Apple's 80% limit instead: \(appleMode ? "On" : "Off")", isOn: Binding(get: { appleMode }, set: { on in
                         model.save { $0.apple = on ? 1 : 0; $0.scheduleFrom = Date().timeIntervalSince1970; if on { $0.fullRequested = 0 } }
                     }))
                     Divider()

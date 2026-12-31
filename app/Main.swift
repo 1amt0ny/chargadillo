@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+import ServiceManagement
 import SwiftUI
 
 @main struct Entry {
@@ -15,6 +16,12 @@ import SwiftUI
             print(s.map { "\($0)" } ?? "cannot read the helper's status"); print("stale: \(Model().stale), headline: \(Model().headline)")
             let m = Model(); print("temperature shown as \(m.temperature(m.status?.temperature ?? 0, digits: 1)), heat pause as \(m.temperature(m.settings.heatStop)), stored as \(m.settings.heatStop) °C")
             for adapter in [false, true] { let e = Energy.read(adapter: adapter); print("energy mode on \(adapter ? "charger" : "battery"): \(e.mode), offers \(e.choices)") }
+            print("open at login: \(loginText(m.login))")
+            return
+        }
+        if a.count == 3, a[1] == "--login" {   // the same as the menu item: on or off
+            let m = Model(); m.openAtLogin(a[2] == "on")
+            print("open at login: \(loginText(m.login))\(m.message.map { ", " + $0 } ?? "")")
             return
         }
         if a.count == 2, a[1] == "--energy-check" {   // tries every energy mode for the power source in use, then puts yours back
@@ -46,6 +53,10 @@ import SwiftUI
             }
         }
         ChargadilloApp.main()
+    }
+
+    private static func loginText(_ s: SMAppService.Status) -> String {
+        switch s { case .enabled: "on"; case .notRegistered: "off"; case .requiresApproval: "waiting for approval in System Settings"; case .notFound: "off, not known to macOS"; @unknown default: "unknown" }
     }
 
     // Draws the panel with made-up numbers, to check the layout without a helper. After the file name: which sample, then light or dark.

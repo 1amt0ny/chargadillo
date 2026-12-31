@@ -3,6 +3,7 @@ import AppKit
 import Combine
 import IOKit
 import IOKit.ps
+import ServiceManagement
 import notify
 
 struct Settings: Codable, Equatable {
@@ -114,6 +115,7 @@ struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature
     @Published var working = false
     @Published var message: String?
     @Published var alDenteRunning = false
+    @Published private(set) var login = SMAppService.Status.notRegistered   // as macOS has it, also after a change in System Settings
     enum Look: String, CaseIterable { case lively = "Lively armadillo", calm = "Calm armadillo", plain = "Plain battery" }
     @Published var look = Look(rawValue: UserDefaults.standard.string(forKey: "look") ?? "") ?? .lively {
         didSet { UserDefaults.standard.set(look.rawValue, forKey: "look"); animate() }
@@ -141,6 +143,7 @@ struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature
     init(demo: Bool = false, sample: Sampler = .holding) {
         self.demo = demo
         if demo { loadDemo(sample); return }
+        login = SMAppService.mainApp.status
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
         timer?.tolerance = 2
@@ -204,7 +207,7 @@ struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature
 
     // The panel opened. The armadillo reacts on its own; nothing waits for it.
     private func opened() {
-        refresh(); loadHistory()
+        refresh(); loadHistory(); login = SMAppService.mainApp.status
         guard look != .plain, Date().timeIntervalSince(lastClick) > 2 else { return }
         lastClick = Date(); animator.react(.clicked)
     }
@@ -271,6 +274,18 @@ struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature
             self.refresh()
             if self.energy.mode != mode { self.message = "macOS did not switch the energy mode." }
         }
+    }
+
+    // What counts is what macOS says afterwards, not whether the call failed.
+    func openAtLogin(_ on: Bool) {
+        let me = SMAppService.mainApp
+        message = nil
+        if on { try? me.register() } else { try? me.unregister() }
+        login = me.status
+        if on, login == .requiresApproval {
+            message = "Turn on Chargadillo under Login Items in System Settings."
+            SMAppService.openSystemSettingsLoginItems()
+        } else if on != (login == .enabled) { message = "macOS did not turn \(on ? "on" : "off") opening at login. Check Login Items in System Settings." }
     }
 
     // macOS asks for the administrator password itself; this app never sees it.

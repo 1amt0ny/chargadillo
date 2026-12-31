@@ -24,20 +24,21 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>local.chargecontrol</string>
+  <key>CFBundleIdentifier</key><string>local.chargadillo</string>
   <key>CFBundleName</key><string>Chargadillo</string>
   <key>CFBundleExecutable</key><string>Chargadillo</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSMinimumSystemVersion</key><string>27.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 P
 codesign --force -s - "$APP/Contents/Resources/charge-control-helper"
-codesign --force -s - "$APP"
+# Without this rule every build counts as a different app, and macOS then refuses to change "Open at login" after an update.
+codesign --force -s - -r='designated => identifier "local.chargadillo"' "$APP"
 rm -rf "$OBJ"
 # Keep this copy out of app lists too; the one to use is in Applications.
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$PWD/$APP" 2>/dev/null || true
