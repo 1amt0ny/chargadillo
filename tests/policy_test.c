@@ -13,10 +13,10 @@ static Reading ex(int shown, double exact, bool ac, bool ch) { Reading r = rd(sh
 // shown level is above the target, and charges while the exact level is below the target minus one. Using the battery leaves
 // the shown level about 2 points above the exact one. At rest the exact level drifts down very slowly.
 // Both reasons can apply at once. Which one wins has not been seen, so the way down is tested both ways and for different gaps.
-static bool charge_wins; static double gap = 1.9;
+static bool charge_wins; static double gap = 1.9, warmth = 28;
 typedef struct { int shown; double exact; bool ch; int down; double charged; const char *last; long now; int lowest, highest; double past; } Mac;
 static Decision minute(Mac *m, const Config *c, State *s, bool ac, bool awake, int *target) {
-    Reading r = ex(m->shown, m->exact, ac, m->ch); r.now = m->now += 60; r.temperature = 28;
+    Reading r = ex(m->shown, m->exact, ac, m->ch); r.now = m->now += 60; r.temperature = warmth;
     Decision d = { *target, PH_BATTERY, false, false };
     if (awake) { d = decide(c, &r, s); *target = d.target; }    // asleep, macOS keeps the last target
     bool use = !ac || (m->shown > *target && !(charge_wins && m->exact < *target - 1)); m->ch = ac && !use && m->exact < *target - 1;
@@ -135,6 +135,25 @@ int main(void) {
     r = rd(56, 1, 0, 32); d = decide(&c, &r, &s); CHECK(d.target == 80 && d.phase == PH_CHARGING);
     r = rd(12, 1, 1, 40); d = decide(&c, &r, &s); CHECK(d.target == 80);
     r = rd(55, 1, 1, NAN); d = decide(&c, &r, &s); CHECK(d.target == 80);
+    // The heat pause leaves the battery alone. On 2026-12-31 macOS stopped a point late, so the shown level was above the target and the Mac
+    // ran from the battery. The target then followed the exact level down, from 65% to 56% in 24 minutes. The readings here are close to that day's.
+    c = cfg(70); state_init(&s); r = ex(63, 62.0, 1, 1); r.temperature = 34.9; decide(&c, &r, &s);
+    r = ex(64, 63.0, 1, 1); r.temperature = 35.0; d = decide(&c, &r, &s); CHECK(d.target == 64 && d.phase == PH_HOT);
+    r = ex(65, 63.6, 1, 1); r.temperature = 35.2; d = decide(&c, &r, &s); CHECK(d.target == 64);      // still charging: no chasing upward
+    r = ex(65, 62.8, 1, 0); r.temperature = 34.5; d = decide(&c, &r, &s); CHECK(d.target == 65 && d.phase == PH_HOT);
+    r = ex(65, 63.2, 1, 1); r.temperature = 34.4; d = decide(&c, &r, &s); CHECK(d.target == 65);      // the last bit up to that level doesn't lower it again
+    r = ex(64, 60.9, 1, 0); r.temperature = 32.8; d = decide(&c, &r, &s); CHECK(d.target == 64);
+    // Two warm hours on the charger, for a pause during a charge and for a warm Mac that is plugged in: the level stays, and cooled down it charges on.
+    for (int plugged = 0; plugged <= 1; plugged++) for (gap = 1.2; gap < 4.6; gap += 0.1) {
+        state_init(&s); warmth = 35; Mac m = mac(plugged ? 60 : 64, plugged ? 60 - gap + 0.1 : 63); int t = 70;
+        if (plugged) for (int i = 0; i < 5; i++) minute(&m, &c, &s, false, true, &t);
+        else { m.ch = true; minute(&m, &c, &s, true, true, &t); m.shown = 65; m.exact = 63.6; }
+        int from = m.shown; m.lowest = m.highest = from; m.down = 0; m.charged = 0; m.last = "";
+        warmth = 33; for (int i = 0; i < 120; i++) { d = minute(&m, &c, &s, true, true, &t); CHECK(d.phase == PH_HOT); }
+        CHECK(m.lowest >= from - 1 && m.highest <= from && m.down <= 1 && m.charged < gap);
+        warmth = 32; d = minute(&m, &c, &s, true, true, &t); CHECK(d.target == 70 && d.phase == PH_CHARGING);
+    }
+    gap = 1.9; warmth = 28;
     // Charge to full: survives a short unplug, holds at full, ends when unplugged, then the limit is back.
     c = cfg(70); state_init(&s); c.full_requested = 1000000 - 60;
     r = rd(65, 1, 1, 30); d = decide(&c, &r, &s); CHECK(d.target == TARGET_NONE && d.phase == PH_FULL);

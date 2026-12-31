@@ -20,7 +20,7 @@ struct Status: Codable, Equatable {
     static func load(_ path: String) -> Status? {
         FileManager.default.contents(atPath: path).flatMap { try? JSONDecoder().decode(Status.self, from: $0) }
     }
-    static let newest = 9   // the helper version this app comes with
+    static let newest = 10   // the helper version this app comes with
     var version = 0, time = 0, percent = 0
     var adapter = false, charging = false
     var phase = "", target = 80, registered = 0
@@ -346,7 +346,7 @@ struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature
         switch s.phase {
         case "holding": return usingBattery ? "Plugged in, using the battery for now" : !battery.charging ? "Holding at \(s.percent)%" : s.target >= battery.percent ? "Topping up, stops at \(s.target)%" : "Stopping at \(battery.percent)%"
         case "draining": return "Using the battery down to \(recharge)%" + (recharge < settings.limit ? ", then charging to \(settings.limit)%" : "")
-        case "hot": return (battery.charging ? "Pausing" : "Paused") + ": battery is warm" + (s.temperature.map { " (\(temperature($0)))" } ?? "")
+        case "hot": return (battery.charging ? "Pausing" : "Paused") + " until the battery cools to \(temperature(settings.heatResume, digits: 1))"
         case "full": return s.percent >= 100 ? "Full, ready to go" : "Charging to full"
         case "charging": return battery.charging ? "Charging to \(s.target)%" : "Waiting to charge to \(s.target)%"
         case "apple": return "Apple's 80% limit is in charge"

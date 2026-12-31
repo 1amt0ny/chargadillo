@@ -263,7 +263,7 @@ static void step(NSString *why) {
         int full_override = 0; char *err = NULL;
         if (batt_powerui_full_charge_override(&full_override, &err)) free(err);
         NSMutableDictionary *s = [@{
-            @"version": @9, @"time": @(r.now), @"percent": @(r.percent), @"adapter": @(r.adapter), @"charging": @(r.charging),
+            @"version": @10, @"time": @(r.now), @"percent": @(r.percent), @"adapter": @(r.adapter), @"charging": @(r.charging),
             @"phase": @(phase_name(d.phase)), @"target": @(gConfig.mode == MODE_APPLE ? 80 : d.target), @"registered": @(registered_limit()),
             @"fullActive": @(d.full_active), @"scheduled": @(d.scheduled), @"macosFullCharge": @(full_override != 0),
         } mutableCopy];

@@ -128,7 +128,9 @@ Decision decide(const Config *c, const Reading *r, State *s) {
     else if (!s->hot && r->temperature >= stop) { s->hot = true; s->heat_hold = 0; }
     else if (s->hot && r->temperature <= c->heat_resume) s->hot = false;
     if (s->hot) {
-        s->heat_hold = follow(s->heat_hold, r, s->resting);
+        // With the charger in, hold the shown level, also when the exact one is lower. A target below the shown level runs the Mac from
+        // the battery, which uses it up for nothing and keeps it warm. The price is a few points of charge at most, until the two agree.
+        s->heat_hold = follow(s->heat_hold, r, r->adapter);
         if (s->heat_hold < target) target = s->heat_hold;
     } else s->heat_hold = 0;
 
