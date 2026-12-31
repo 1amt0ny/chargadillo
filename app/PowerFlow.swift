@@ -13,6 +13,7 @@ struct PowerFlow: View {
     @StateObject private var ui: PowerFlowState
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.moment) private var moment
 
     static let size = CGSize(width: 288, height: 158)
 
@@ -24,7 +25,7 @@ struct PowerFlow: View {
     var body: some View {
         let burrow = Burrow(battery: battery, hot: hot), night = scheme == .dark
         let moved = max(battery.intoBattery, battery.fromBattery), side = battery.intoBattery >= Battery.trickle ? "Into battery" : battery.fromBattery >= Battery.trickle ? "From battery" : "Battery"
-        let belly = moved >= Battery.trickle ? watts(moved) : "At rest"
+        let belly = moved >= Battery.trickle ? watts(moved) : "At rest", shot = shot ?? moment
         ZStack(alignment: .topLeading) {
             TimelineView(.animation(minimumInterval: ui.quick ? 1 / 30 : 1 / 20, paused: still || !ui.visible || shot != nil)) { time in
                 let m = ui.moment(activity, watts: battery.powerUse, at: shot ?? time.date, still: still && shot == nil)

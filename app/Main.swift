@@ -7,6 +7,7 @@ import SwiftUI
         let a = CommandLine.arguments
         if a.count >= 3, a[1] == "--snapshot" { snapshot(to: a[2], a.count > 3 ? Model.Sampler(rawValue: a[3]) ?? .holding : .holding, look: a.count > 4 ? a[4] : nil); return }
         if a.count >= 3, a[1] == "--burrow" { Render.burrow(to: a[2], dark: a.last != "light"); return }
+        if a.count >= 3, a[1] == "--panel" { Render.panel(to: a[2], dark: a.last != "light"); return }
         if a.count >= 3, a[1] == "--moves" { Render.moves(to: a[2], dark: a.last != "light"); return }
         if a.count >= 3, a[1] == "--day" { Render.day(to: a[2], dark: a.last != "light"); return }
         if a.count == 3, a[1] == "--frames" { Render.frames(to: a[2]); return }

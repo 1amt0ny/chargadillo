@@ -6,7 +6,7 @@ Menu bar app that stops your macbook from charging past whatever % you pick. It 
 
 It lives in your menu bar and the number is your battery
 
-<img src="docs/panel.png" width="320" alt="the panel">
+<img src="docs/panel.gif" width="320" alt="the panel">
 
 ## What it does
 
@@ -17,8 +17,6 @@ It lives in your menu bar and the number is your battery
 - pauses charging if the battery gets too hot
 - low power / high power switch
 - shows where the power is going. the armadillo is your mac and its belly is the battery
-
-<img src="docs/burrow.gif" width="312" alt="the armadillo in its burrow">
 
 ## Install
 

@@ -70,6 +70,70 @@ enum Render {
         }
     }
 
+    // The whole panel: the limit is moved up, the Mac gets busy and calms down again, and the limit is moved back.
+    @MainActor static func panel(to path: String, dark: Bool) {
+        let tick = 0.08, count = 260, fade = 6   // the end melts into the beginning
+        let hours: [(Double, Double)] = [(0, 6.4), (2.6, 14.2), (5.4, 27.5), (8.4, 78), (13, 15.1), (15.9, 6.4)]
+        let pulls: [(from: Double, to: Double, at: Double, long: Double)] = [(70, 85, 0.8, 1.3), (85, 70, 18.1, 1.3)]
+        let spring = Spring(duration: 0.55, bounce: 0.45)
+        NSApplication.shared.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let model = Model(demo: true, sample: .charging), ui = PanelState(), slider = LimitSliderState(), begin = Date(timeIntervalSinceReferenceDate: 0)
+        func use(_ watts: Double) {
+            model.battery.systemWatts = watts; model.battery.batteryWatts = min(94 - watts, 65.8); model.battery.milliamps = Int(model.battery.batteryWatts * 81)
+            model.activity = .next(after: model.activity, watts: watts)
+        }
+        func picture(_ now: Date) -> some View { Panel(model: model, state: ui, slider: slider).frame(maxHeight: .infinity, alignment: .top).background(Color(nsColor: .windowBackgroundColor)).environment(\.moment, now) }
+        model.activity = nil; use(hours[0].1)
+        let view = NSHostingView(rootView: picture(begin)), window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = view
+        RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+        let size = NSSize(width: view.fittingSize.width, height: view.fittingSize.height.rounded(.up)); var first: [NSBitmapImageRep] = []
+        view.frame.size = size; window.setContentSize(size)
+        guard let out = gif(path, frames: count) else { return }
+
+        for i in 0..<count + fade {
+            autoreleasepool {
+                let s = Double(i) * tick
+                use(hours.last { $0.0 <= s }!.1)
+                var hand: (NSCursor, CGPoint)?
+                for p in pulls {
+                    let u = (s - p.at) / p.long, way = min(max(u, 0), 1), at = (p.from + (p.to - p.from) * way * way * (3 - 2 * way)).rounded()
+                    if u >= 0 {
+                        ui.limit = at; slider.dragging = u < 1
+                        let turned = LimitSlider.roll(from: p.from, to: at), rest = (turned / 360).rounded() * 360
+                        slider.roll = u < 1 ? turned : turned + (rest - turned) * spring.value(target: 1.0, time: s - p.at - p.long)
+                        if u >= 1.15 { model.settings.limit = Int(p.to); model.status?.target = Int(p.to) }
+                    }
+                    let come = min(1, (s - p.at + 0.8) / 0.65), go = (s - p.at - p.long - 0.25) / 0.7   // in from the right, and out again
+                    if come > 0 && go < 1 {
+                        let away = go > 0 ? go * go : (1 - come) * (1 - come), x = 16 + LimitSlider.x(at)
+                        hand = (u >= 0 && u < 1 ? .closedHand : abs(away) < 0.1 ? .openHand : .arrow, CGPoint(x: x + (330 - x) * away + 3, y: 4 + 46 * away))
+                    }
+                }
+                view.rootView = picture(begin.addingTimeInterval(s))
+                RunLoop.main.run(until: Date().addingTimeInterval(0.005)); view.layoutSubtreeIfNeeded()
+                let rep = bitmap(size, scale: 2) {}
+                view.cacheDisplay(in: view.bounds, to: rep)
+                if let (cursor, at) = hand {
+                    NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                    let image = cursor.image, spot = cursor.hotSpot
+                    image.draw(at: NSPoint(x: at.x - spot.x, y: size.height - (sliderY + at.y) + spot.y - image.size.height), from: .zero, operation: .sourceOver, fraction: 1)
+                    NSGraphicsContext.restoreGraphicsState()
+                }
+                if i < fade { first.append(rep); return }   // these come last, on top of what happens then
+                if i >= count {
+                    let k = i - count
+                    NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                    first[k].draw(in: view.bounds, from: .zero, operation: .sourceOver, fraction: CGFloat(k + 1) / CGFloat(fade + 1), respectFlipped: false, hints: nil)
+                    NSGraphicsContext.restoreGraphicsState()
+                }
+                if let cg = rep.cgImage { add(cg, to: out, seconds: tick) }
+            }
+        }
+        CGImageDestinationFinalize(out)
+    }
+    private static let sliderY: CGFloat = 298   // the middle of the slider, from the top of the panel
+
     // Its two wildest moves: digging, and stopping from a run.
     @MainActor static func moves(to path: String, dark: Bool) {
         let digger = PowerFlowState(), runner = PowerFlowState()
@@ -84,14 +148,22 @@ enum Render {
         }
     }
 
+    private static func gif(_ path: String, frames: Int) -> CGImageDestination? {   // a loop
+        guard let out = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.gif.identifier as CFString, frames, nil) else { return nil }
+        CGImageDestinationSetProperties(out, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        return out
+    }
+    private static func add(_ picture: CGImage, to out: CGImageDestination, seconds: Double) {
+        CGImageDestinationAddImage(out, picture, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: seconds]] as CFDictionary)
+    }
+
     @MainActor private static func movie<V: View>(to path: String, frames: Int, tick: Double = 0.08, _ picture: (Date) -> V) {
         _ = NSApplication.shared
-        guard let out = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.gif.identifier as CFString, frames, nil) else { return }
-        CGImageDestinationSetProperties(out, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        guard let out = gif(path, frames: frames) else { return }
         for i in 0..<frames {
             autoreleasepool {
                 let r = ImageRenderer(content: picture(Date(timeIntervalSinceReferenceDate: Double(i) * tick))); r.scale = 2
-                if let cg = r.cgImage { CGImageDestinationAddImage(out, cg, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: tick]] as CFDictionary) }
+                if let cg = r.cgImage { add(cg, to: out, seconds: tick) }
             }
         }
         CGImageDestinationFinalize(out)
@@ -104,8 +176,7 @@ enum Render {
             return Array(repeatElement(once, count: Int(length / long) + 1).joined())
         }
         let n = Int(length / tick)
-        guard let out = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.gif.identifier as CFString, n, nil) else { return }
-        CGImageDestinationSetProperties(out, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        guard let out = gif(path, frames: n) else { return }
         for i in 0..<n {
             let rep = bitmap(NSSize(width: cw * CGFloat(cols), height: ch * CGFloat(rows)), scale: 2) {
                 NSColor(white: 0.13, alpha: 1).set(); NSRect(x: 0, y: 0, width: 2000, height: 2000).fill()
@@ -117,7 +188,7 @@ enum Render {
                     tinted(Armadillo.image(percent: sample[a] ?? 52, mark: a.mark ?? .none, pose: pose), .white).draw(in: NSRect(x: x + 14, y: y + 8, width: 130, height: 55))
                 }
             }
-            if let cg = rep.cgImage { CGImageDestinationAddImage(out, cg, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: tick]] as CFDictionary) }
+            if let cg = rep.cgImage { add(cg, to: out, seconds: tick) }
         }
         CGImageDestinationFinalize(out)
     }

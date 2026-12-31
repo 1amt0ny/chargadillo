@@ -137,7 +137,7 @@ struct Sample: Identifiable { let id: Int, date: Date, percent: Int, temperature
     let animator = Animator()
     private var loop = Action.waiting, lastClick = Date.distantPast
     private var timer: Timer?
-    private(set) var activity: Activity?   // what the armadillo in the power flow picture is up to
+    var activity: Activity?   // what the armadillo in the power flow picture is up to
     let demo: Bool
 
     init(demo: Bool = false, sample: Sampler = .holding) {

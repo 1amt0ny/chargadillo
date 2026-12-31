@@ -10,19 +10,26 @@ struct LimitSlider: View {
     let charge: Int, flow: Flow
     let limited: Bool                           // false while charging to full: nothing is off limits then
     let editing: (Bool) -> Void                 // like Slider's: true when a change begins, false when it is done
-    @StateObject private var ui = LimitSliderState()
+    @StateObject private var ui: LimitSliderState
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.moment) private var moment
     @Environment(\.isEnabled) private var enabled
 
     static let range = 20.0...100.0
     private static let size = CGSize(width: 288, height: 36), ball: CGFloat = 36
     private static let shell = CGRect(x: 0.75, y: 3.75, width: 280, height: 28.5), inside = shell.insetBy(dx: 3, dy: 3)
-    private static func x(_ percent: Double) -> CGFloat { inside.minX + inside.width * percent / 100 }
+    static func x(_ percent: Double) -> CGFloat { inside.minX + inside.width * percent / 100 }
+    static func roll(from: Double, to: Double) -> Double { (x(to) - x(from)) / (ball / 2) * 180 / .pi }   // degrees, without slipping
+
+    init(limit: Binding<Double>, charge: Int, flow: Flow, limited: Bool, state: LimitSliderState? = nil, editing: @escaping (Bool) -> Void) {
+        _limit = limit; self.charge = charge; self.flow = flow; self.limited = limited; self.editing = editing
+        _ui = StateObject(wrappedValue: state ?? LimitSliderState())
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: still || !ui.visible)) { time in
-                Canvas { g, _ in draw(&g, phase: ui.juice.phase(at: time.date, speed: flow == .charging ? 2.6 : flow == .draining ? -1.1 : 0.7)) }
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: still || !ui.visible || moment != nil)) { time in
+                Canvas { g, _ in draw(&g, phase: ui.juice.phase(at: moment ?? time.date, speed: flow == .charging ? 2.6 : flow == .draining ? -1.1 : 0.7)) }
             }
             ArmadilloBall(awake: !ui.dragging)
                 .frame(width: Self.ball, height: Self.ball)
@@ -49,7 +56,7 @@ struct LimitSlider: View {
     private func move(to value: Double) {
         let v = min(max(value.rounded(), Self.range.lowerBound), Self.range.upperBound)
         guard v != ui.now else { return }
-        if ui.dragging && !still { ui.roll += (Self.x(v) - Self.x(ui.now)) / (Self.ball / 2) * 180 / .pi }   // rolls without slipping
+        if ui.dragging && !still { ui.roll += Self.roll(from: ui.now, to: v) }
         ui.now = v; limit = v
     }
 
@@ -211,6 +218,10 @@ struct ArmadilloBall: View {
         }
     }
 }
+
+// One moment for everything that moves, for pictures. On screen there is none, and the clock counts.
+private struct MomentKey: EnvironmentKey { static let defaultValue: Date? = nil }
+extension EnvironmentValues { var moment: Date? { get { self[MomentKey.self] } set { self[MomentKey.self] = newValue } } }
 
 // Tells whether the panel is on screen, so nothing moves while it is closed.
 struct WindowWatcher: NSViewRepresentable {

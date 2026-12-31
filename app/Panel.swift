@@ -11,7 +11,13 @@ import SwiftUI
 struct Panel: View {
     @ObservedObject var model: Model
     // SwiftUI's State needs full Xcode to build on this SDK, so view state lives in an object.
-    @StateObject private var ui = PanelState()
+    @StateObject private var ui: PanelState
+    private let slider: LimitSliderState?   // only for pictures
+
+    init(model: Model, state: PanelState? = nil, slider: LimitSliderState? = nil) {
+        self.model = model; self.slider = slider
+        _ui = StateObject(wrappedValue: state ?? PanelState())
+    }
 
     private var fullActive: Bool { model.status?.fullActive ?? false }
     private var appleMode: Bool { model.settings.apple != 0 }
@@ -63,7 +69,7 @@ struct Panel: View {
                     Text("Charge limit"); Spacer()
                     Text(ui.limit >= 100 ? "No limit" : "\(Int(ui.limit))%").monospacedDigit().fontWeight(.medium)
                 }
-                LimitSlider(limit: $ui.limit, charge: model.battery.percent, flow: flow, limited: !fullActive) { editing in
+                LimitSlider(limit: $ui.limit, charge: model.battery.percent, flow: flow, limited: !fullActive, state: slider) { editing in
                     ui.dragging = editing
                     if !editing { model.save { $0.limit = Int(ui.limit) } }
                 }
