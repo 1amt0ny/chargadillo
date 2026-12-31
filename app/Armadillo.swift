@@ -128,10 +128,15 @@ enum Armadillo {
         head.curve(to: NSPoint(x: 37, y: 5.4), controlPoint1: NSPoint(x: 44.6, y: 2.4), controlPoint2: NSPoint(x: 39.6, y: 3.4))
         head.close(); head.fill()
 
-        if p.tongue > 0 {
-            let tongue = NSBezierPath()
-            tongue.move(to: NSPoint(x: 46.2, y: 2.4)); tongue.line(to: NSPoint(x: 46.2 + 1.2 * p.tongue, y: 2.2 - 4 * p.tongue))
-            tongue.lineWidth = 2.2; tongue.lineCapStyle = .round; tongue.stroke()
+        if p.tongue > 0 {   // out of the mouth under the snout and straight down, paler and set apart so it is no leg or second nose
+            let tongue = NSBezierPath(), turn = p.head * .pi / 180, long = 1 + 3.2 * p.tongue, lip = NSPoint(x: 46.3, y: 1.9)
+            let tip = NSPoint(x: lip.x - long * sin(turn), y: lip.y - long * cos(turn))
+            tongue.move(to: NSPoint(x: 45.5, y: 2.9)); tongue.curve(to: tip, controlPoint1: NSPoint(x: 46.2, y: 2.6), controlPoint2: NSPoint(x: lip.x + 0.4, y: lip.y + 0.4))
+            tongue.lineCapStyle = .round
+            ctx.compositingOperation = .destinationOut
+            tongue.lineWidth = 3.4; tongue.stroke()
+            ctx.compositingOperation = .sourceOver
+            NSColor.black.withAlphaComponent(0.6).set(); tongue.lineWidth = 1.9; tongue.stroke(); NSColor.black.set()
         }
         ctx.compositingOperation = .destinationOut
         if p.asleep { NSBezierPath(roundedRect: NSRect(x: 41, y: 8.6, width: 2.6, height: 0.9), xRadius: 0.4, yRadius: 0.4).fill() }

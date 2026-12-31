@@ -198,11 +198,19 @@ private struct Burrow {
     private static func mix(_ a: CGFloat, _ b: CGFloat, _ k: Double) -> CGFloat { a + (b - a) * CGFloat(k) }
 
     private static func trail(_ points: [(CGFloat, CGFloat)]) -> Trail { var t = Trail(); for (x, y) in points { t.line(to: CGPoint(x: x, y: y)) }; return t }
-    private static let meal: Trail = {   // from the plug to its mouth
+    private static let meal: Trail = {   // from the plug into the den
         var t = trail([(plugX, ground - 4)])
         t.turn(around: CGPoint(x: plugX + bend, y: mealY - bend), radius: bend, from: 180, to: 90)
         t.line(to: CGPoint(x: den.minX + 6, y: mealY)); t.line(to: CGPoint(x: 97, y: 121)); return t
     }()
+    // The last stretch goes down in front of its nose and in below it, where the mouth is: when it stands, and when it lies curled up.
+    private static func plate(_ way: [(CGFloat, CGFloat)]) -> Trail {
+        var t = trail([(plugX, ground - 4)])
+        t.turn(around: CGPoint(x: plugX + bend, y: mealY - bend), radius: bend, from: 180, to: 90)
+        for (x, y) in way { t.line(to: CGPoint(x: x, y: y)) }
+        return t
+    }
+    private static let stood = plate([(68, 113), (74, 115), (79, 121), (82, 129), (86, 136), (92, 140), (99, 141)]), lay = plate([(68, 113), (74, 116), (78, 123), (80, 132), (83, 140), (88, 145), (99, 146.5)])
     private static let door: Trail = {   // from its back to the way out
         var t = trail([(172, 97), (192, doorY + 4), (206, doorY)])
         t.turn(around: CGPoint(x: doorX - bend, y: doorY - bend), radius: bend, from: 90, to: 0)
@@ -214,7 +222,7 @@ private struct Burrow {
         t.line(to: CGPoint(x: doorX, y: 27)); t.turn(around: CGPoint(x: doorX - 20, y: 27), radius: 20, from: 0, to: -90); t.line(to: CGPoint(x: 176, y: 19)); return t
     }()
     // Above ground, from the edge of the plug's mound, or from the plug that it runs after.
-    private static let picnic = trail([(57, 103), (112, 103), (131, 100)]), chase = trail([(49, 93), (60, 101), (100, 101), (127, 95)])
+    private static let picnic = trail([(57, 103), (136, 103)]), chase = trail([(49, 93), (60, 101), (100, 101), (127, 95)])
     private static let smoke = trail([(186, 60), (212, 55), (232, 46), (243, 32), (249, -8)]), wake = trail([(196, 66), (232, 58), (262, 47), (296, 28)])
 
     init(battery b: Battery, hot: Bool) {
@@ -332,8 +340,9 @@ private struct Burrow {
         // Grubs on their way to its mouth.
         if home > 0 {
             var below = b; below.clip(to: Path(CGRect(x: 0, y: S.ground, width: PowerFlow.size.width, height: PowerFlow.size.height)))
-            march(S.meal, eaten, m.walk) { at, angle, along, lane, _ in
-                let off = lane * min(1, (S.meal.length - along) / 34)   // they line up for the mouth
+            let way = curls ? S.lay : S.stood
+            march(way, eaten, m.walk) { at, angle, along, lane, _ in
+                let off = lane * min(1, (way.length - along) / 34)   // they line up for the mouth
                 S.grub(&below, at: CGPoint(x: at.x - off * sin(angle), y: at.y + off * cos(angle)), angle: angle, squeeze: sin(m.t * 7 + along * 0.09), low: false)
             }
         }
@@ -570,16 +579,37 @@ private struct Burrow {
             var e = h; e.translateBy(x: x, y: y + 9); e.rotate(by: .degrees(turn + 2 * sin(m.t * 1.1))); e.translateBy(x: 0, y: -9)
             e.fill(S.oval(0, 0, 11, 20), with: skin); e.stroke(S.oval(0, 0, 11, 20), with: ink, lineWidth: 3.4); e.fill(S.oval(0, 1, 4, 10), with: .color(blush))
         }
-        if chew > 0.1 { var jaw = h; jaw.translateBy(x: 18, y: 12); jaw.rotate(by: .degrees(14)); jaw.fill(S.oval(0, 2 * chew, 16, 5 + 5 * chew), with: skin); jaw.stroke(S.oval(0, 2 * chew, 16, 5 + 5 * chew), with: ink, lineWidth: 3) }
+        var bite = h; bite.translateBy(x: -70, y: -38); mouth(&bite, open: 0.7 * chew, tongue: 0, hangs: false)   // the same head as when it stands
         var face = Path()
         face.move(to: CGPoint(x: -12, y: 0)); face.addCurve(to: CGPoint(x: 14, y: -10), control1: CGPoint(x: -12, y: -18), control2: CGPoint(x: 6, y: -21))
         face.addCurve(to: CGPoint(x: 31, y: 7), control1: CGPoint(x: 20, y: -2), control2: CGPoint(x: 26, y: 3)); face.addCurve(to: CGPoint(x: -12, y: 0), control1: CGPoint(x: 30, y: 16), control2: CGPoint(x: -12, y: 24)); face.closeSubpath()
         h.fill(face, with: skin); h.stroke(face, with: ink, style: line(3.8)); h.fill(S.oval(0, 8, 9, 6), with: .color(blush.opacity(0.7)))
         h.fill(S.oval(30, 6, 8, 7.5), with: .color(Color(hex: 0xff6b86))); h.stroke(S.oval(30, 6, 8, 7.5), with: ink, lineWidth: 2.8)
-        for x in [1.0, 13] {
+        for x in head > 0 ? [1.0, 13] : [-1, 10.5] {
             if head > 0 { sight(&h, x, -5, look: 2, lid: 6) }
-            else { var shut = Path(); shut.move(to: CGPoint(x: x - 4.5, y: -4)); shut.addQuadCurve(to: CGPoint(x: x + 4.5, y: -4), control: CGPoint(x: x, y: 1.5)); h.stroke(shut, with: ink, style: line(2.4)) }
+            else { var shut = Path(); shut.move(to: CGPoint(x: x - 4, y: -3)); shut.addQuadCurve(to: CGPoint(x: x + 4, y: -3), control: CGPoint(x: x, y: 2.5)); h.stroke(shut, with: ink, style: line(2.4)) }
         }
+    }
+
+    // Its open mouth, drawn before the head, which covers the upper half. The jaw drops below the snout and the tongue comes out over
+    // it: long and narrow, as an armadillo's is, and redder than the nose, so the two never look alike.
+    private func mouth(_ h: inout GraphicsContext, open: Double, tongue: Double, hangs: Bool) {
+        guard open > 0.1 else { return }
+        let ink = GraphicsContext.Shading.color(S.ink)
+        var j = h; j.translateBy(x: 74, y: 50.5); j.rotate(by: .degrees(-9 + 27 * open))   // turns about its hinge
+        var jaw = Path()
+        jaw.move(to: CGPoint(x: -4, y: -2)); jaw.addLine(to: CGPoint(x: 18, y: 0.5)); jaw.addQuadCurve(to: CGPoint(x: 17, y: 4.6), control: CGPoint(x: 22, y: 2.8)); jaw.addQuadCurve(to: CGPoint(x: -4, y: 3), control: CGPoint(x: 7, y: 7)); jaw.closeSubpath()
+        j.fill(jaw, with: .color(S.skin)); j.stroke(jaw, with: ink, style: line(3.2))
+        j.fill(Path { p in p.addLines([CGPoint(x: -2, y: 1), CGPoint(x: 18.5, y: 1.2), CGPoint(x: 21, y: -10), CGPoint(x: -2, y: -10)]) }, with: .color(Color(hex: 0x5e1a2b)))
+        guard tongue > 0.05 else { return }
+        // Over the lip, then down when it pants, or forward with the tip turned up when it licks up a grub.
+        let near = 9 + 8 * min(1, 2.5 * tongue)   // still inside the mouth at first
+        let lip = CGPoint(x: near, y: -1.4), tip = hangs ? CGPoint(x: 21.5 + tongue, y: 9.5 * tongue) : CGPoint(x: near + 12 * tongue, y: -1.4 + 2.6 * tongue), over = hangs ? CGPoint(x: 23, y: -1) : CGPoint(x: near + 7 * tongue, y: -1.4 + 5.5 * tongue)
+        let middle = [CGPoint(x: 7, y: -0.6)] + (0...10).map { i in let u = Double(i) / 10, v = 1 - u; return CGPoint(x: v * v * lip.x + 2 * u * v * over.x + u * u * tip.x, y: v * v * lip.y + 2 * u * v * over.y + u * u * tip.y) }
+        for (more, color) in [(3.0, S.ink), (0, Color(hex: 0xe2405c))] {
+            for i in 1..<middle.count { var piece = Path(); piece.move(to: middle[i - 1]); piece.addLine(to: middle[i]); j.stroke(piece, with: .color(color), style: line((hangs ? 5.6 : 5 - 0.2 * Double(i)) + more)) }
+        }
+        var groove = Path(); groove.addLines(Array(middle.dropLast(hangs ? 3 : 4))); j.stroke(groove, with: .color(Color(hex: 0xa3203c)), style: line(1))
     }
 
     // One eye. "lid" is how far it is closed, out of 13.
@@ -632,20 +662,17 @@ private struct Burrow {
         c.stroke(shell, with: ink, style: line(4))
         var n = c; n.translateBy(x: 34.5, y: 34); n.scaleBy(x: -1, y: 1); number(&n, size: 15)   // turned back, so it can be read
 
-        // The head turns about the neck: nose to the ground when it sniffs or digs.
+        // The head turns about the neck: nose to the ground when it sniffs or digs, a little higher while grubs go in below it.
         let chew = eats ? abs(sin(t * 6)) : 0, twitch = sin(t * 17) * m.sniff
         var h = c; h.translateBy(x: 68, y: 38)
-        h.rotate(by: .degrees(m.rest * (hot ? -12 : 3 * chew - 2) + m.sniff * (21 + 5 * sin(t * 1.1) + 0.8 * twitch) * (1 - abs(m.lean)) + 4 * back + 12 * over + digs * (15 + 7 * sin(step + 1)) - looks * (9 + 3 * sin(t * 14)) + m.run * ((eats ? 2 : -7) - 3.5 * sin(step - 0.6)))); h.translateBy(x: -68, y: -38)
+        h.rotate(by: .degrees(m.rest * (hot ? -12 : 3 * chew - 2) + m.sniff * ((eats ? 9 : 21) + (eats ? 3 : 5) * sin(t * 1.1) + 0.8 * twitch) * (1 - abs(m.lean)) + 4 * back + 12 * over + digs * (15 + 7 * sin(step + 1)) - looks * (9 + 3 * sin(t * 14)) + m.run * ((eats ? 2 : -7) - 3.5 * sin(step - 0.6)))); h.translateBy(x: -68, y: -38)
         for (x, y, turn) in [(64.0, 17.0, -12.0), (78, 17, 14)] {
             var e = h; e.translateBy(x: x, y: y + 9); e.rotate(by: .degrees(turn * (low ? 2.6 : 1) - 24 * m.run + 34 * back - 22 * over + 5 * sin(step) * (m.run + 1.8 * digs) + 2 * sin(t * 4) * (m.rest + 2 * m.sniff))); e.translateBy(x: 0, y: -9)
             e.fill(S.oval(0, 0, 11, 21), with: skin); e.stroke(S.oval(0, 0, 11, 21), with: ink, lineWidth: 3.4); e.fill(S.oval(0, 1, 4, 11), with: .color(Color(hex: 0xff8fa3)))
         }
-        let pants = hot && !feasts, out = pants ? 0.6 + 0.25 * sin(t * 9) : eats ? 0.8 * chew : 0
-        if out > 0.05 {
-            var tongue = Path(); tongue.move(to: CGPoint(x: 90, y: 49)); tongue.addQuadCurve(to: CGPoint(x: 91 + 13 * out, y: pants ? 60 : 52), control: CGPoint(x: 96 + 5 * out, y: 56))
-            h.stroke(tongue, with: ink, style: line(7)); h.stroke(tongue, with: .color(Color(hex: 0xff6b86)), style: line(4))
-        }
-        if chew > 0.1 { var jaw = h; jaw.translateBy(x: 88, y: 49); jaw.rotate(by: .degrees(14)); jaw.fill(S.oval(0, 2.5 * chew, 17, 5 + 6 * chew), with: skin); jaw.stroke(S.oval(0, 2.5 * chew, 17, 5 + 6 * chew), with: ink, lineWidth: 3.2) }
+        let pants = hot && !feasts
+        if pants { mouth(&h, open: 0.75 + 0.25 * sin(t * 9), tongue: 0.8 + 0.2 * sin(t * 9 - 0.7), hangs: true) }
+        else { mouth(&h, open: chew * (1 - 0.6 * digs), tongue: max(0, (chew - 0.35) / 0.65) * (1 - digs), hangs: false) }   // no licking with its nose in the dirt
         var head = Path()
         head.move(to: CGPoint(x: 58, y: 38)); head.addCurve(to: CGPoint(x: 84, y: 28), control1: CGPoint(x: 58, y: 20), control2: CGPoint(x: 76, y: 17))
         head.addCurve(to: CGPoint(x: 101, y: 45), control1: CGPoint(x: 90, y: 36), control2: CGPoint(x: 96, y: 41)); head.addCurve(to: CGPoint(x: 58, y: 38), control1: CGPoint(x: 100, y: 54), control2: CGPoint(x: 58, y: 62)); head.closeSubpath()
